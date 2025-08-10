@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bananagrams Companion (Web)</title>
+<style>
+  :root { --bg:#0f1115; --card:#161a22; --muted:#aeb3c2; --text:#e9ecf1; --accent:#ffd34a; --accent-2:#67d39e; }
+  *{box-sizing:border-box} body{margin:0;font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial; background:var(--bg); color:var(--text)}
+  header{position:sticky;top:0;background:linear-gradient(#0f1115,#0f1115cc 60%,transparent);backdrop-filter: blur(6px);z-index:5}
+  .wrap{max-width:960px;margin:0 auto;padding:16px}
+  h1{font-size:1.4rem;margin:6px 0 10px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .tab{padding:8px 12px;border-radius:999px;border:1px solid #2a3140;background:#131720;cursor:pointer}
+  .tab[aria-selected="true"]{background:var(--accent); color:#000; border-color:#000; font-weight:600}
+  .grid{display:grid;gap:16px}
+  .two{grid-template-columns: 1fr 1fr}
+  @media (max-width: 800px){.two{grid-template-columns:1fr}}
+  .card{background:var(--card); border:1px solid #262c3a; border-radius:14px; padding:16px}
+  .btn{appearance:none;border:0;border-radius:12px;padding:12px 16px;font-weight:600;cursor:pointer;background:var(--accent);color:#000}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid #374055}
+  .btn.danger{background:#ff6b6b;color:#000}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap}
+  input[type="text"], textarea, input[type="number"], select {
+    width:100%; padding:10px 12px; border-radius:10px; border:1px solid #2a3140; background:#0f131b; color:var(--text)
+  }
+  label{font-size:.9rem;color:var(--muted)}
+  .row{display:grid; gap:10px; grid-template-columns: 2fr 1fr}
+  .rule-row{display:grid; gap:8px; grid-template-columns: auto 1fr auto; align-items:flex-start; padding:12px; border-radius:12px; border:1px solid #242a39; background:#121722}
+  .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #2a3140;border-radius:999px;padding:4px 10px;color:var(--muted);font-size:.8rem}
+  .small{font-size:.85rem;color:var(--muted)}
+  .title{font-weight:700}
+  .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+  .divider{height:1px;background:#252b3a;margin:12px 0}
+  .badge{display:inline-block;background:#21283a;color:var(--muted);padding:2px 8px;border-radius:999px;font-size:.75rem}
+  .switch{display:inline-flex;align-items:center;gap:8px}
+  .switch input{transform:scale(1.15)}
+  .chip{display:inline-flex;gap:6px; align-items:center; background:#1a2030; border:1px solid #2a3140; border-radius:999px; padding:6px 10px; color:var(--muted); font-size:.85rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>🍌 Bananagrams Companion</h1>
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" aria-selected="true" data-tab="play">Play</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="rules">Rules</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="settings">Settings</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="app" style="padding-bottom:40px">
+  <!-- PLAY -->
+  <section id="tab-play">
+    <div class="grid">
+      <div class="card">
+        <h2 style="margin:0 0 8px">Draw</h2>
+        <p class="small">Tap to draw 1–3 random rules from your active set. Optional: avoid repeats until every rule has appeared.</p>
+        <div class="btn-row" style="margin:8px 0 12px">
+          <button class="btn" id="drawBtn">Draw Rule</button>
+          <button class="btn ghost" id="clearHistoryBtn">Clear History</button>
+        </div>
+        <div id="drawnArea" class="grid" style="gap:12px"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Recent draws</h3>
+        <div id="historyArea" class="grid" style="gap:8px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RULES -->
+  <section id="tab-rules" hidden>
+    <div class="grid">
+      <div class="card">
+        <div class="row">
+          <div>
+            <label for="search">Search</label>
+            <input id="search" type="text" placeholder="Title, details, or category…" />
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <div class="btn-row">
+              <button class="btn" id="addRuleBtn">Add Rule</button>
+              <button class="btn ghost" id="restoreSampleBtn">Restore Samples</button>
+            </div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div id="ruleList" class="grid" style="gap:10px"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Import / Export</h3>
+        <div class="btn-row" style="margin-bottom:10px">
+          <button class="btn" id="exportBtn">Export JSON</button>
+          <label class="btn ghost" for="importFile" style="cursor:pointer">Import JSON</label>
+          <input id="importFile" type="file" accept="application/json" hidden />
+        </div>
+        <p class="small">Export your rules to share with friends. Import will replace your current library (you’ll be asked to confirm).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" hidden>
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin-top:0">Draw settings</h3>
+        <div class="row">
+          <div>
+            <label for="drawCount">Rules per draw</label>
+            <input id="drawCount" type="number" min="1" max="3" value="1" />
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <label class="switch">
+              <input id="noRepeat" type="checkbox" />
+              <span>No repeats until all active drawn</span>
+            </label>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <p class="small">Weights: higher weight ⇒ more likely to be drawn. Only **active** rules are considered.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">About</h3>
+        <p class="small">This web app runs entirely in your browser and saves to localStorage. No servers, no accounts.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Modal -->
+<dialog id="ruleModal" style="border:0;border-radius:14px;padding:0;max-width:640px;width:90%;">
+  <form method="dialog" class="card" style="margin:0">
+    <h3 id="modalTitle" style="margin-top:0">New Rule</h3>
+    <div class="grid">
+      <div class="row">
+        <div>
+          <label>Title</label>
+          <input id="mTitle" type="text" placeholder="e.g., Include an Animal" required />
+        </div>
+        <div>
+          <label>Category</label>
+          <input id="mCategory" type="text" placeholder="Theme / Pattern / Layout" />
+        </div>
+      </div>
+      <div>
+        <label>Details</label>
+        <textarea id="mDetails" rows="3" placeholder="Describe the constraint…"></textarea>
+      </div>
+      <div class="row">
+        <div>
+          <label>Weight</label>
+          <input id="mWeight" type="number" min="1" max="10" value="1" />
+        </div>
+        <div style="display:flex;align-items:flex-end;justify-content:flex-start;gap:10px">
+          <label class="switch">
+            <input id="mActive" type="checkbox" checked />
+            <span>Active</span>
+          </label>
+          <span class="badge">ID: <span class="mono" id="mId">—</span></span>
+        </div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="btn-row">
+      <button class="btn" id="saveRuleBtn" value="default">Save</button>
+      <button class="btn ghost" id="cancelBtn">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+/*** Storage + Defaults ***/
+const STORAGE_KEY = "bg_rules_v1";
+const SETTINGS_KEY = "bg_settings_v1";
+const HISTORY_KEY  = "bg_history_v1";
+
+const sampleRules = [
+  {id: crypto.randomUUID(), title:"Include an Animal", details:"Your grid must include at least one animal name (e.g., BEAR, OTTER, EMU).", category:"Theme", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"Long Word Challenge", details:"Your grid must contain at least one word with 6 or more letters.", category:"Length", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"No Easy Plurals", details:"No words that are simply pluralized with 'S' (e.g., CATS is not allowed; CAT is fine).", category:"Restrictions", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"Make It Rhyme", details:"Include at least two words that rhyme (e.g., LATE and GATE).", category:"Theme", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"Vowel Sandwich", details:"Include a word that starts and ends with a vowel.", category:"Pattern", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"Double Trouble", details:"Include a word with a double letter (e.g., LETTER, PIZZA).", category:"Pattern", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"Crossword Cross", details:"Create at least one plus-shaped crossing where 4 distinct words meet.", category:"Layout", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"All Four Corners", details:"At the end, at least one word must touch each corner of your grid’s bounding box.", category:"Layout", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"Mirror Moment", details:"Include a palindromic word (e.g., LEVEL, RADAR).", category:"Pattern", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"Geography Buff", details:"Include the name of a country or U.S. state.", category:"Theme", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"No Proper Nouns", details:"No capitalized proper nouns allowed.", category:"Restrictions", isActive:true, weight:1},
+  {id: crypto.randomUUID(), title:"Three of a Kind", details:"Play at least three words that start with the same letter.", category:"Pattern", isActive:true, weight:1},
+];
+
+function loadRules(){ return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+function saveRules(r){ localStorage.setItem(STORAGE_KEY, JSON.stringify(r)); }
+function loadSettings(){ return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"); }
+function saveSettings(s){ localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
+function loadHistory(){ return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); }
+function saveHistory(h){ localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(0,50))); }
+
+/*** State ***/
+let rules = loadRules();
+if (!rules.length){ rules = sampleRules; saveRules(rules); }
+let settings = Object.assign({drawsPerPress:1, noRepeat:true}, loadSettings());
+let history = loadHistory();
+
+const el = {
+  tabs: document.querySelectorAll(".tab"),
+  sections: {
+    play: document.getElementById("tab-play"),
+    rules: document.getElementById("tab-rules"),
+    settings: document.getElementById("tab-settings"),
+  },
+  drawBtn: document.getElementById("drawBtn"),
+  clearHistoryBtn: document.getElementById("clearHistoryBtn"),
+  drawnArea: document.getElementById("drawnArea"),
+  historyArea: document.getElementById("historyArea"),
+  ruleList: document.getElementById("ruleList"),
+  addRuleBtn: document.getElementById("addRuleBtn"),
+  restoreSampleBtn: document.getElementById("restoreSampleBtn"),
+  search: document.getElementById("search"),
+  exportBtn: document.getElementById("exportBtn"),
+  importFile: document.getElementById("importFile"),
+  drawCount: document.getElementById("drawCount"),
+  noRepeat: document.getElementById("noRepeat"),
+  modal: document.getElementById("ruleModal"),
+  mTitle: document.getElementById("mTitle"),
+  mDetails: document.getElementById("mDetails"),
+  mCategory: document.getElementById("mCategory"),
+  mWeight: document.getElementById("mWeight"),
+  mActive: document.getElementById("mActive"),
+  mId: document.getElementById("mId"),
+  modalTitle: document.getElementById("modalTitle"),
+  saveRuleBtn: document.getElementById("saveRuleBtn"),
+  cancelBtn: document.getElementById("cancelBtn"),
+};
+
+el.drawCount.value = settings.drawsPerPress;
+el.noRepeat.checked = settings.noRepeat;
+
+/*** Tabs ***/
+el.tabs.forEach(t => t.addEventListener("click", () => {
+  el.tabs.forEach(b=>b.setAttribute("aria-selected","false"));
+  t.setAttribute("aria-selected","true");
+  for (const k in el.sections){ el.sections[k].hidden = true; }
+  el.sections[t.dataset.tab].hidden = false;
+}));
+
+/*** UI Helpers ***/
+function ruleCard(r){
+  const div = document.createElement("div");
+  div.className = "rule-row";
+  div.innerHTML = `
+    <input type="checkbox" ${r.isActive?"checked":""} aria-label="Active">
+    <div>
+      <div class="title">${escapeHtml(r.title)}</div>
+      <div class="small">${escapeHtml(r.details||"")}</div>
+      <div style="margin-top:6px; display:flex; gap:8px; flex-wrap:wrap">
+        <span class="pill">Category: ${escapeHtml(r.category||"—")}</span>
+        <span class="pill">Weight: ${r.weight||1}</span>
+        <span class="pill mono">ID: ${r.id.slice(0,8)}</span>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px">
+      <button class="btn ghost" data-edit="${r.id}">Edit</button>
+      <button class="btn danger" data-del="${r.id}">Delete</button>
+    </div>
+  `;
+  // toggle active
+  div.querySelector('input[type="checkbox"]').addEventListener("change",(e)=>{
+    r.isActive = e.target.checked; saveRules(rules); renderRules();
+  });
+  // edit
+  div.querySelector('[data-edit]').addEventListener("click",()=>openModal(r));
+  // delete
+  div.querySelector('[data-del]').addEventListener("click",()=>{
+    if (confirm(`Delete "${r.title}"?`)){
+      rules = rules.filter(x=>x.id!==r.id); saveRules(rules); renderRules();
+    }
+  });
+  return div;
+}
+function badge(text){ const s = document.createElement("span"); s.className="chip"; s.textContent=text; return s; }
+function escapeHtml(str){ return (str||"").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+/*** Renderers ***/
+function renderRules(){
+  const q = (el.search.value||"").toLowerCase().trim();
+  const list = (q? rules.filter(r => [r.title,r.details,r.category].join(" ").toLowerCase().includes(q)) : rules);
+  el.ruleList.innerHTML = "";
+  list.forEach(r => el.ruleList.appendChild(ruleCard(r)));
+}
+function renderHistory(){
+  el.historyArea.innerHTML = "";
+  history.forEach((set, idx)=>{
+    const row = document.createElement("div");
+    row.style.display = "flex"; row.style.flexWrap = "wrap"; row.style.gap = "8px";
+    row.appendChild(badge(`#${history.length - idx}`));
+    set.forEach(r=>{
+      const span = document.createElement("span"); span.className="chip"; span.textContent=r.title;
+      row.appendChild(span);
+    });
+    el.historyArea.appendChild(row);
+  });
+}
+function renderDrawn(latest){
+  el.drawnArea.innerHTML = "";
+  latest.forEach(r=>{
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = `<div class="title" style="margin-bottom:6px">${escapeHtml(r.title)}</div>
+                   <div class="small" style="margin-bottom:6px">${escapeHtml(r.details||"")}</div>
+                   <div style="display:flex;gap:8px;flex-wrap:wrap">
+                     <span class="pill">${escapeHtml(r.category||"—")}</span>
+                     ${r.weight>1?`<span class="pill">Weight ${r.weight}</span>`:""}
+                   </div>`;
+    el.drawnArea.appendChild(c);
+  });
+}
+
+/*** Draw logic ***/
+function weightedPool(active){
+  const pool=[];
+  active.forEach(r=>{
+    const w = Math.max(1, Math.min(10, Number(r.weight)||1));
+    for(let i=0;i<w;i++) pool.push(r);
+  });
+  return pool;
+}
+function drawOnce(){
+  const active = rules.filter(r=>r.isActive && (Number(r.weight)||1) > 0);
+  if (!active.length) return [];
+  let pool = weightedPool(active);
+
+  if (settings.noRepeat && history.length){
+    const usedIds = new Set(history.flat().map(r=>r.id));
+    const activeIds = new Set(active.map(r=>r.id));
+    // if we've shown all active at least once, reset
+    const allSeen = [...activeIds].every(id => usedIds.has(id));
+    if (!allSeen){
+      pool = pool.filter(r => !usedIds.has(r.id));
+      if (!pool.length) pool = weightedPool(active); // fallback
+    } else {
+      history = []; saveHistory(history);
+    }
+  }
+
+  // draw N distinct rules from the pool
+  const picks = [];
+  const want = Math.max(1, Math.min(3, Number(settings.drawsPerPress)||1));
+  while (picks.length < want && pool.length){
+    const r = pool[Math.floor(Math.random()*pool.length)];
+    if (!picks.find(x=>x.id===r.id)) picks.push(r);
+    pool = pool.filter(x=>x.id!==r.id);
+  }
+  return picks;
+}
+
+/*** Events ***/
+el.drawBtn.addEventListener("click", ()=>{
+  const latest = drawOnce();
+  if (!latest.length){ alert("No active rules. Go to Rules and activate or add some!"); return; }
+  history.unshift(latest);
+  saveHistory(history);
+  renderDrawn(latest); renderHistory();
+});
+el.clearHistoryBtn.addEventListener("click", ()=>{
+  if (confirm("Clear draw history?")){ history = []; saveHistory(history); renderHistory(); el.drawnArea.innerHTML=""; }
+});
+
+el.addRuleBtn.addEventListener("click", ()=>openModal(null));
+el.restoreSampleBtn.addEventListener("click", ()=>{
+  if (confirm("Replace your current library with the sample pack?")){ rules = sampleRules.map(r=>({...r, id: crypto.randomUUID()})); saveRules(rules); renderRules(); }
+});
+el.search.addEventListener("input", renderRules);
+
+el.exportBtn.addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(rules,null,2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "bananagrams_rules.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+el.importFile.addEventListener("change", (e)=>{
+  const file = e.target.files?.[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const imported = JSON.parse(reader.result);
+      if (!Array.isArray(imported)) throw new Error("Invalid JSON");
+      if (!confirm("Import will replace your current rules. Continue?")) return;
+      // basic shape check
+      rules = imported.map(r=>({
+        id: r.id || crypto.randomUUID(),
+        title: String(r.title||"Untitled"),
+        details: String(r.details||""),
+        category: String(r.category||"Custom"),
+        isActive: Boolean(r.isActive ?? true),
+        weight: Number(r.weight||1)
+      }));
+      saveRules(rules); renderRules();
+    }catch(err){ alert("Could not import JSON: "+err.message); }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+});
+
+el.drawCount.addEventListener("input", ()=>{
+  settings.drawsPerPress = Math.max(1, Math.min(3, Number(el.drawCount.value)||1));
+  el.drawBtn.textContent = settings.drawsPerPress===1? "Draw Rule" : `Draw ${settings.drawsPerPress} Rules`;
+  saveSettings(settings);
+});
+el.noRepeat.addEventListener("change", ()=>{
+  settings.noRepeat = el.noRepeat.checked; saveSettings(settings);
+});
+
+/*** Modal (Add/Edit) ***/
+let editingId = null;
+function openModal(rule){
+  editingId = rule?.id || null;
+  el.modalTitle.textContent = editingId ? "Edit Rule" : "New Rule";
+  el.mTitle.value = rule?.title || "";
+  el.mDetails.value = rule?.details || "";
+  el.mCategory.value = rule?.category || "Custom";
+  el.mWeight.value = rule?.weight ?? 1;
+  el.mActive.checked = rule?.isActive ?? true;
+  el.mId.textContent = editingId ? editingId.slice(0,8) : "new";
+  el.modal.showModal();
+}
+el.saveRuleBtn.addEventListener("click",(e)=>{
+  e.preventDefault();
+  const title = el.mTitle.value.trim();
+  if (!title){ alert("Please enter a title."); return; }
+  const obj = {
+    id: editingId || crypto.randomUUID(),
+    title,
+    details: el.mDetails.value.trim(),
+    category: el.mCategory.value.trim() || "Custom",
+    isActive: el.mActive.checked,
+    weight: Math.max(1, Math.min(10, Number(el.mWeight.value)||1)),
+  };
+  if (editingId){
+    rules = rules.map(r => r.id===editingId ? obj : r);
+  } else {
+    rules.push(obj);
+  }
+  saveRules(rules); renderRules(); el.modal.close();
+});
+el.cancelBtn.addEventListener("click",(e)=>{ e.preventDefault(); el.modal.close(); });
+
+/*** Initial render ***/
+renderRules(); renderHistory();
+el.drawBtn.textContent = settings.drawsPerPress===1? "Draw Rule" : `Draw ${settings.drawsPerPress} Rules`;
+</script>
+</body>
+</html>
